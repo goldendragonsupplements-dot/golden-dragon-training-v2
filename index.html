@@ -1792,6 +1792,14 @@ function renderHome(){
             } else if(nextBlokIdx+1 < bloks.length){
               nextBlokIdx++; nextWeekIdx=0; nextDayIdx=0; hasNext=true;
             }
+            // dan odmora (recovery) nije sljedeći trening – preskoči ga
+            for(let _g=0; hasNext && _g<7 && bloks[nextBlokIdx]?.weeks?.[nextWeekIdx]?.days?.[nextDayIdx]?.recovery; _g++){
+              const _wk=bloks[nextBlokIdx].weeks;
+              if(nextDayIdx+1 < _wk[nextWeekIdx].days.length){ nextDayIdx++; }
+              else if(nextWeekIdx+1 < _wk.length){ nextWeekIdx++; nextDayIdx=0; }
+              else if(nextBlokIdx+1 < bloks.length){ nextBlokIdx++; nextWeekIdx=0; nextDayIdx=0; }
+              else { hasNext=false; }
+            }
             if(hasNext){
               const nd=bloks[nextBlokIdx]?.weeks?.[nextWeekIdx]?.days?.[nextDayIdx];
               nextDayName=nd?_pL(nd.dayLabel):'';
@@ -1812,6 +1820,11 @@ function renderHome(){
             nextDayIdx++; hasNext=true;
           } else if(nextWeekIdx+1 < weeks.length){
             nextWeekIdx++; nextDayIdx=0; hasNext=true;
+          }
+          for(let _g=0; hasNext && _g<7 && weeks[nextWeekIdx]?.days?.[nextDayIdx]?.recovery; _g++){
+            if(nextDayIdx+1 < weeks[nextWeekIdx].days.length){ nextDayIdx++; }
+            else if(nextWeekIdx+1 < weeks.length){ nextWeekIdx++; nextDayIdx=0; }
+            else { hasNext=false; }
           }
           if(hasNext){
             const nd=weeks[nextWeekIdx]?.days?.[nextDayIdx];
@@ -1876,7 +1889,7 @@ function renderHome(){
 
   // Use localStorage as primary source (always up to date after delete)
   const localHist = _histAll();
-  const wkts = localHist.length;
+  const wkts = localHist.filter(r=>!r.recovery).length;
   const min = localHist.reduce((s,r)=>s+(r.durationMin||0),0);
   document.getElementById('st-w').textContent=wkts;
   document.getElementById('st-m').textContent=min;
@@ -2233,7 +2246,7 @@ const PROG_LOAD_TR={
 function plt(k){ return (PROG_LOAD_TR[lang]&&PROG_LOAD_TR[lang][k])||PROG_LOAD_TR.en[k]; }
 
 const WORKOUT_DATA = {};
-const PROGRAM_FILES = {"boxing_conditioning":"92673c27d0","boxing_explosiveness":"c21f3a8440","boxing_strength":"ab8c2b35a3","cali_advanced":"5dd18497b3","cali_beginner":"0e083486a0","cali_intermediate":"140dc0152d","drivers_cabin":"d3b3da8fee","drivers_hotel":"d14448608e","drivers_parking":"fc3144e6e6","drv_bands_advanced":"8dc0ba94b2","drv_bands_beginner":"d12d69aa68","drv_bands_intermediate":"6351f0f763","drv_db_advanced":"9b22f9b617","drv_db_beginner":"5e13792883","drv_db_intermediate":"1f26ec901c","drv_kb_advanced":"40ed500783","drv_kb_beginner":"0c101c5cf5","drv_kb_intermediate":"0d7fe0b996","gd_athlete_b1":"bd94b6b3da","gym_advanced":"e183fcdac6","gym_beginner":"a013bb8dd2","gym_bodybuilding":"29602062eb","gym_fatloss":"984fc97bf7","gym_intermediate":"1a3abb7c9b","gym_muscle":"2fea351ec8","home_bands_advanced":"b296d8a79f","home_bands_beginner":"a71cd40ed5","home_bands_intermediate":"b9f9031238","home_db_advanced":"bdae055aa5","home_db_beginner":"7ba4bdb8c9","home_db_intermediate":"f6670e911b","home_def_advanced":"f3342cd27d","home_def_beginner":"d194caf49d","home_def_intermediate":"83346cf4be","home_hg_advanced":"f5c7c7930f","home_hg_beginner":"d5b31ade7d","home_hg_fatloss":"665989f4ce","home_hg_intermediate":"b44741b3fb","home_hg_mass":"e9f752c0d2","home_hg_transform":"59c0d78635","home_mob_core":"823d7228a3","home_mob_mobility":"73fd01f702","home_mob_posture":"82816c6a6e","home_noequip_advanced":"f8461d7bbf","home_noequip_beginner":"52de794020","home_noequip_fatloss":"1a7b10fc9f","home_noequip_intermediate":"17fed95d75","hotel_dumbbells":"57ec3254e4","hotel_minigym":"f5afa14504","hotel_noequip":"4c3bbd6761","military_basic":"402f923c0b","military_elite":"ecc881a458","military_tactical":"6955b2546d","women_gym_beginner":"7e10b0dedd","women_gym_fatloss":"162606b387","women_gym_glutes":"728bb4351d","women_gym_strength":"cd8c5aa951","women_home_beginner":"bf8f4d985a","women_home_fatloss":"71f5096001","women_home_glutes":"1116ec95cd","women_home_mobility":"aeb175c733"};
+const PROGRAM_FILES = {"boxing_conditioning":"92673c27d0","boxing_explosiveness":"c21f3a8440","boxing_strength":"ab8c2b35a3","cali_advanced":"5dd18497b3","cali_beginner":"0e083486a0","cali_intermediate":"140dc0152d","drivers_cabin":"d3b3da8fee","drivers_hotel":"d14448608e","drivers_parking":"fc3144e6e6","drv_bands_advanced":"8dc0ba94b2","drv_bands_beginner":"d12d69aa68","drv_bands_intermediate":"6351f0f763","drv_db_advanced":"9b22f9b617","drv_db_beginner":"5e13792883","drv_db_intermediate":"1f26ec901c","drv_kb_advanced":"40ed500783","drv_kb_beginner":"0c101c5cf5","drv_kb_intermediate":"0d7fe0b996","gd_athlete_b1":"bd94b6b3da","gym_advanced":"e183fcdac6","gym_beginner":"a013bb8dd2","gym_bodybuilding":"29602062eb","gym_fatloss":"984fc97bf7","gym_intermediate":"1a3abb7c9b","gym_muscle":"2fea351ec8","home_bands_advanced":"b296d8a79f","home_bands_beginner":"a71cd40ed5","home_bands_intermediate":"b9f9031238","home_db_advanced":"bdae055aa5","home_db_beginner":"7ba4bdb8c9","home_db_intermediate":"f6670e911b","home_def_advanced":"f3342cd27d","home_def_beginner":"d194caf49d","home_def_intermediate":"83346cf4be","home_hg_advanced":"f5c7c7930f","home_hg_beginner":"d5b31ade7d","home_hg_fatloss":"665989f4ce","home_hg_intermediate":"b44741b3fb","home_hg_mass":"e9f752c0d2","home_hg_transform":"3a5687269e","home_mob_core":"823d7228a3","home_mob_mobility":"73fd01f702","home_mob_posture":"82816c6a6e","home_noequip_advanced":"f8461d7bbf","home_noequip_beginner":"52de794020","home_noequip_fatloss":"1a7b10fc9f","home_noequip_intermediate":"17fed95d75","hotel_dumbbells":"57ec3254e4","hotel_minigym":"f5afa14504","hotel_noequip":"4c3bbd6761","military_basic":"402f923c0b","military_elite":"ecc881a458","military_tactical":"6955b2546d","women_gym_beginner":"7e10b0dedd","women_gym_fatloss":"162606b387","women_gym_glutes":"728bb4351d","women_gym_strength":"cd8c5aa951","women_home_beginner":"bf8f4d985a","women_home_fatloss":"71f5096001","women_home_glutes":"1116ec95cd","women_home_mobility":"aeb175c733"};
 
 let activeProgDetail = null;
 
@@ -3014,7 +3027,7 @@ function startWorkoutFromDay(progId, weekIdx, dayIdx, showIntro){
     const _bi = activeBlokIdx !== null ? activeBlokIdx : (wd?.bloks ? 0 : null);
     const day=(_bi!==null?wd?.bloks?.[_bi]?.weeks?.[weekIdx]?.days?.[dayIdx]:null)
               || wd?.weeks?.[weekIdx]?.days?.[dayIdx];
-    _saveLastDay({
+    if(!(day&&day.recovery)) _saveLastDay({
       progId, blokIdx:_bi, weekIdx, dayIdx,
       progName: WORKOUT_NAME_LOOKUP(progId),
       dayName: day?._pL_day_label || (day?.dayLabel ? _pL(day.dayLabel) : '')
@@ -3022,7 +3035,7 @@ function startWorkoutFromDay(progId, weekIdx, dayIdx, showIntro){
   }catch(e){}
   wktStartTime=Date.now();
   _coachPR={}; _coachKgMap={}; _wlOn();
-  wktMeta={progId, weekIdx, dayIdx,
+  wktMeta={progId, weekIdx, dayIdx, recovery:!!day.recovery,
     deload:_coachIsDeloadWeek(wd.bloks ? wd.bloks[_bi]?.weeks?.[weekIdx] : wd.weeks?.[weekIdx]),
     progName:WORKOUT_NAME_LOOKUP(progId),
     dayName:day.dayLabel?_pL(day.dayLabel):''};
@@ -4076,6 +4089,7 @@ function finishWorkout(){
     durationMin,
     exercises
   };
+  if(wktMeta&&wktMeta.recovery) record.recovery=true;
 
   // Pametni trener: usporedba s prijašnjim treninzima (prije spremanja)
   let _cmp=null; try{ _cmp=_coachCompare(exercises, !!(wktMeta&&wktMeta.deload)); }catch(e){}
@@ -4360,7 +4374,7 @@ function _coachWeek(){
   let w=0,sets=0,vol=0;
   _histAll().forEach(r=>{
     const t=new Date(r.date).getTime(); if(!(t>=mon)) return;
-    w++;
+    if(!r.recovery) w++;
     (r.exercises||[]).forEach(e=>{if(e.exerciseType!=='strength')return;_cValidSets(e.sets).forEach(z=>{sets++;vol+=(+z.kg||0)*(+z.reps||0);});});
   });
   return {w,sets,vol:Math.round(vol)};
@@ -4489,7 +4503,7 @@ function _stGoal(){let g=3;try{g=parseInt(localStorage.getItem('gd_week_goal'))|
 function _stMonday(t){const d=new Date(t);const day=(d.getDay()+6)%7;return new Date(d.getFullYear(),d.getMonth(),d.getDate()-day).getTime();}
 function _streakInfo(){
   const g=_stGoal(); const cnt={};
-  _histAll().forEach(r=>{const t=new Date(r.date).getTime();if(!isFinite(t))return;const m=_stMonday(t);cnt[m]=(cnt[m]||0)+1;});
+  _histAll().forEach(r=>{if(r.recovery)return;const t=new Date(r.date).getTime();if(!isFinite(t))return;const m=_stMonday(t);cnt[m]=(cnt[m]||0)+1;});
   const thisMon=_stMonday(Date.now()); const W=7*864e5;
   const c=cnt[thisMon]||0;
   // niz: prethodni tjedni zaredom s ispunjenim ciljem (+ ovaj tjedan ako je već ispunjen)
