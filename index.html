@@ -4972,30 +4972,133 @@ function selectQuizOpt(key,val,el){
 }
 function quizNext(){if(!quizAnswers[QUIZ_Q[quizStep].key])return;quizStep++;renderQuizStep();}
 function quizBack(){quizStep--;renderQuizStep();}
-function recommendProg(a){
-  if(a.place==='truck') return PROGRAMS.find(p=>p.id==='truck-beginner');
-  if(a.goal==='back'||a.health==='back') return PROGRAMS.find(p=>p.id==='spine-posture');
-  if(a.goal==='boxing') return PROGRAMS.find(p=>p.id==='boxing-mma');
-  if(a.goal==='military') return PROGRAMS.find(p=>p.id==='military-tactical');
-  if(a.goal==='calisthenics') return PROGRAMS.find(p=>p.id==='calisthenics-beginner');
-  if(a.gender==='female'||a.goal==='fatloss') return PROGRAMS.find(p=>p.id==='women-fatloss');
-  return PROGRAMS.find(p=>p.id==='gd-beginner');
+// ══ SMART QUIZ – preporuka iz svih programa (PROG_DATA) ══════════════
+const QUIZ_TR={
+  best:{de:'Beste Wahl für dich',en:'Best choice for you',hr:'Najbolji izbor za tebe',pl:'Najlepszy wybór dla Ciebie',ru:'Лучший выбор для вас',tr:'Senin için en iyi seçim'},
+  alts:{de:'Alternativen',en:'Alternatives',hr:'Alternative',pl:'Alternatywy',ru:'Альтернативы',tr:'Alternatifler'},
+  open:{de:'Programm öffnen 💪',en:'Open program 💪',hr:'Otvori program 💪',pl:'Otwórz program 💪',ru:'Открыть программу 💪',tr:'Programı aç 💪'},
+  again:{de:'Quiz wiederholen',en:'Retake quiz',hr:'Ponovi quiz',pl:'Powtórz quiz',ru:'Пройти заново',tr:'Testi tekrarla'},
+  months:{de:'Mon.',en:'mo.',hr:'mj.',pl:'mies.',ru:'мес.',tr:'ay'},
+  heart:{de:'❤️ Bei Herzproblemen vor dem Start unbedingt ärztlich abklären lassen und mit moderater Intensität trainieren.',en:'❤️ With heart problems, check with your doctor before starting and train at moderate intensity.',hr:'❤️ Kod srčanih problema prije početka obavezno se posavjetuj s liječnikom i treniraj umjerenim intenzitetom.',pl:'❤️ Przy problemach z sercem przed startem koniecznie skonsultuj się z lekarzem i trenuj z umiarkowaną intensywnością.',ru:'❤️ При проблемах с сердцем перед началом обязательно проконсультируйтесь с врачом и тренируйтесь с умеренной интенсивностью.',tr:'❤️ Kalp sorunlarında başlamadan önce mutlaka doktoruna danış ve orta yoğunlukta antrenman yap.'},
+  knee:{de:'🦵 Bei Knieproblemen: Sprünge meiden und jede Übung, die schmerzt, durch eine schmerzfreie ersetzen.',en:'🦵 With knee problems: avoid jumps and replace any exercise that hurts with a pain-free one.',hr:'🦵 Kod problema s koljenom izbjegavaj skokove, a svaku vježbu koja boli zamijeni bezbolnom.',pl:'🦵 Przy problemach z kolanem unikaj skoków, a każde bolesne ćwiczenie zastąp bezbolesnym.',ru:'🦵 При проблемах с коленом избегайте прыжков и заменяйте любое болезненное упражнение безболезненным.',tr:'🦵 Diz sorunlarında sıçramalardan kaçın, ağrı yapan her hareketi ağrısız bir hareketle değiştir.'},
+  back:{de:'🦴 Stärke zuerst 6–8 Wochen Rücken und Rumpf, dann wechsle zum Programm für dein Ziel (siehe Alternativen).',en:'🦴 First strengthen your back and core for 6–8 weeks, then switch to the program for your goal (see alternatives).',hr:'🦴 Prvo 6–8 tjedana ojačaj leđa i trup, zatim prijeđi na program za svoj cilj (vidi alternative).',pl:'🦴 Najpierw przez 6–8 tygodni wzmocnij plecy i korpus, potem przejdź na program pod swój cel (zob. alternatywy).',ru:'🦴 Сначала 6–8 недель укрепляйте спину и корпус, затем переходите на программу под свою цель (см. альтернативы).',tr:'🦴 Önce 6–8 hafta sırtını ve gövdeni güçlendir, sonra hedefine uygun programa geç (alternatiflere bak).'},
+  age:{de:'🧓 Starte ruhig eine Stufe leichter und steigere dich schrittweise.',en:'🧓 Start one level easier and build up gradually.',hr:'🧓 Slobodno kreni razinu lakše i povećavaj postupno.',pl:'🧓 Zacznij poziom łatwiej i zwiększaj stopniowo.',ru:'🧓 Начните на уровень легче и увеличивайте нагрузку постепенно.',tr:'🧓 Bir seviye daha kolaydan başla ve kademeli olarak artır.'}
+};
+function _qT(k){return _pL(QUIZ_TR[k]);}
+// pronađi program u PROG_DATA: {p, cat, sub1, sub2}
+function _findProgPath(id){
+  if(id==='gd_athlete_b1'){const c=CATS.find(x=>x.id==='gd_special');return {p:{id,name:c},cat:'gd_special',sub1:'',sub2:''};}
+  for(const cat in PROG_DATA){const d=PROG_DATA[cat];
+    for(const p of (d.programs||[])) if(p.id===id) return {p,cat,sub1:'',sub2:''};
+    for(const s1 of [...(d.topSubs||[]),...(d.subs||[])]){
+      for(const p of (s1.programs||[])) if(p.id===id) return {p,cat,sub1:s1.id,sub2:''};
+      for(const s2 of (s1.equip_subs||[])) for(const p of (s2.programs||[])) if(p.id===id) return {p,cat,sub1:s1.id,sub2:s2.id};
+    }}
+  return null;
+}
+function recommendProgs(a){
+  let lv=a.exp==='advanced'?2:a.exp==='intermediate'?1:0;
+  if(a.age==='60+'&&lv>0) lv--;
+  if(a.health==='heart') lv=0;
+  const L=['beginner','intermediate','advanced'][lv];
+  const g=a.goal, pl=a.place, eq=a.equipment, fem=a.gender==='female';
+  const easy=a.health==='knee'||a.health==='heart'||a.age==='60+';
+  const out=[];
+  const add=(...ids)=>ids.forEach(id=>{if(id&&!out.includes(id)&&_findProgPath(id))out.push(id);});
+  const atGym=pl==='gym';
+  const hasGymGear=atGym||eq==='full';
+  // 1) leđa (cilj ili zdravlje) – prvo držanje i trup
+  if(g==='back'||a.health==='back') add('home_mob_posture','home_mob_core');
+  // 2) kamion / put
+  if(pl==='truck'){
+    if(eq==='bands') add('drv_bands_'+L);
+    else if(eq==='dumbbells') add('drv_db_'+L);
+    else if(eq==='full') add('drv_db_'+L,'drv_kb_'+L,'hotel_minigym');
+    else add('drivers_parking','drivers_hotel');
+    add('drivers_parking','drivers_cabin','home_mob_posture');
+  }
+  // 3) posebni ciljevi
+  if(g==='boxing'&&hasGymGear) add(L==='beginner'?'boxing_conditioning':(L==='advanced'&&!easy?'boxing_explosiveness':'boxing_strength'),'boxing_conditioning','boxing_strength');
+  if(g==='military') add('military_'+(L==='beginner'?'basic':(L==='advanced'&&!easy?'elite':'tactical')),'military_basic');
+  if(g==='calisthenics') add('cali_'+L,'cali_beginner');
+  // 4) mjesto + oprema
+  if(atGym){
+    if(fem){
+      if(L==='beginner') add('women_gym_beginner');
+      if(g==='fatloss') add('women_gym_fatloss');
+      add('women_gym_strength','women_gym_glutes','women_gym_beginner');
+    }
+    if(g==='fatloss') add('gym_fatloss');
+    add('gym_'+L);
+    if(L!=='beginner') add('gym_muscle');
+    if(L==='advanced'&&!easy) add('gym_bodybuilding','gd_athlete_b1');
+    if(L==='intermediate'&&!easy) add('gd_athlete_b1');
+    add('gym_fatloss');
+  } else if(pl!=='truck'){
+    if(eq==='full'){
+      if(fem){ if(L==='beginner') add('women_home_beginner'); add(g==='fatloss'?'women_home_fatloss':'women_home_glutes'); }
+      if(g==='fatloss') add(L==='beginner'?'home_hg_fatloss':'home_hg_transform','home_hg_fatloss','home_hg_transform');
+      add('home_hg_'+L);
+      if(L!=='beginner') add('home_hg_mass');
+      add('home_hg_transform');
+    } else if(eq==='dumbbells'){
+      if(fem){ if(L==='beginner') add('women_home_beginner'); add(g==='fatloss'?'women_home_fatloss':'women_home_glutes','women_home_beginner'); }
+      if(g==='fatloss') add('home_def_'+L);
+      add('home_db_'+L,'home_def_'+L,'hotel_dumbbells');
+    } else if(eq==='bands'){
+      add('home_bands_'+L);
+      if(g==='fatloss') add('home_noequip_fatloss');
+      add('home_noequip_'+L);
+    } else {
+      if(pl==='park'&&g==='muscle') add('cali_'+L);
+      if(g==='fatloss'&&!easy) add('home_noequip_fatloss');
+      add('home_noequip_'+L);
+      if(fem) add('women_home_mobility');
+      add('home_noequip_fatloss','cali_'+L);
+    }
+  }
+  // 5) zdravstvena ograničenja – makni prezahtjevne programe
+  const bad=[];
+  if(a.health==='heart') bad.push(/^boxing_/,/^military_/,/_advanced$/,/^gym_bodybuilding$/,/^home_noequip_fatloss$/,/^gd_athlete_b1$/,/^cali_/);
+  if(a.health==='knee') bad.push(/^boxing_explosiveness$/,/^military_elite$/,/^cali_advanced$/);
+  let res=out.filter(id=>!bad.some(r=>r.test(id)));
+  // boks bez vreće/teretane: boksački program barem kao prva alternativa
+  if(g==='boxing'&&!hasGymGear&&a.health!=='heart'&&!res.includes('boxing_conditioning')) res.splice(1,0,'boxing_conditioning');
+  // 6) uvijek najmanje 3 prijedloga
+  ['home_mob_mobility','home_mob_posture','home_noequip_beginner'].forEach(id=>{if(res.length<3&&!res.includes(id))res.push(id);});
+  const notes=[];
+  if(a.health==='heart') notes.push('heart');
+  if(a.health==='knee') notes.push('knee');
+  if((g==='back'||a.health==='back')&&res[0]==='home_mob_posture') notes.push('back');
+  if(a.age==='60+') notes.push('age');
+  return {ids:res.slice(0,3),notes};
+}
+function openQuizProg(id){
+  const f=_findProgPath(id); if(!f) return;
+  goTo('programs');
+  activeCat=f.cat; activeProgSubCat=f.sub1||null; activeProgSubCat2=f.sub2||null;
+  openProgPlaceholder(id,f.cat,f.sub1,f.sub2);
+  prevScreen='s-quiz';
 }
 function showQuizResult(){
   document.getElementById('quiz-fill').style.width='100%';
-  const rec=recommendProg(quizAnswers);
+  const r=recommendProgs(quizAnswers);
   const el=document.getElementById('quiz-steps');
+  const card=(id,main)=>{const f=_findProgPath(id);const c=CATS.find(x=>x.id===f.cat);
+    return `<div onclick="openQuizProg('${id}')" style="cursor:pointer;background:${main?'rgba(201,168,76,.08)':'var(--card)'};border:${main?'1.5px solid var(--gold)':'1px solid #222'};border-radius:16px;padding:${main?'18px':'14px 16px'};margin-bottom:10px;text-align:left">
+      <div style="font-size:12px;color:var(--muted);margin-bottom:4px">${c?(c.icon+' '+_pL(c)):''}${f.p.duration?' · '+f.p.duration+' '+_qT('months'):''}</div>
+      <div style="font-size:${main?'17px':'15px'};font-weight:800;color:${main?'var(--gold2)':'var(--text)'}">${_pL(f.p.name)}</div>
+      ${main?`<button class="btn" style="margin-top:14px" onclick="event.stopPropagation();openQuizProg('${id}')">${_qT('open')}</button>`:''}
+    </div>`;};
   el.innerHTML=`
-    <div style="text-align:center;padding:20px 0">
-      <div style="font-size:52px;margin-bottom:12px">🐉</div>
-      <h3 style="color:var(--gold2);font-size:18px;font-weight:900;margin-bottom:12px">${t('quizResult')}</h3>
-      <div style="background:rgba(201,168,76,.08);border:1px solid rgba(201,168,76,.2);border-radius:16px;padding:18px;margin-bottom:20px">
-        <div style="font-size:24px;margin-bottom:8px">${rec.icon}</div>
-        <div style="font-size:16px;font-weight:800;color:var(--gold2)">${rec.name}</div>
-        <div style="font-size:13px;color:var(--muted);margin-top:6px">${rec.goal[lang]||rec.goal.de}</div>
-      </div>
-      <button class="btn" onclick="openProg('${rec.id}');prevScreen='s-quiz'" style="margin-bottom:10px">${t('startRec')}</button>
-      <button class="btn btn-sec" onclick="goTo('home')">${t('later')}</button>
+    <div style="padding:10px 0">
+      <div style="text-align:center;font-size:46px;margin-bottom:8px">🐉</div>
+      <h3 style="text-align:center;color:var(--gold2);font-size:18px;font-weight:900;margin-bottom:14px">${_qT('best')}</h3>
+      ${card(r.ids[0],true)}
+      ${r.notes.map(n=>`<div style="font-size:13px;color:var(--text);background:var(--card);border-left:3px solid var(--gold);border-radius:8px;padding:10px 12px;margin-bottom:8px;line-height:1.4">${_qT(n)}</div>`).join('')}
+      ${r.ids.length>1?`<div style="font-size:11px;font-weight:800;color:var(--gold);text-transform:uppercase;letter-spacing:1px;margin:16px 0 8px">${_qT('alts')}</div>${r.ids.slice(1).map(id=>card(id,false)).join('')}`:''}
+      <button class="btn btn-sec" style="margin-top:12px" onclick="goTo('quiz')">${_qT('again')}</button>
+      <button class="btn btn-sec" style="margin-top:8px" onclick="goTo('home')">${t('later')}</button>
     </div>`;
 }
 
