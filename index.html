@@ -164,7 +164,16 @@ input:focus,select:focus{border-color:var(--gold)}
 .wkt-side-item.active{background:rgba(201,168,76,.06)}
 .wkt-side-item.active .wkt-side-icon{border-color:var(--gold)}
 .wkt-side-item-text{flex:1;min-width:0}
-.wkt-side-item-name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;max-width:92px}
+.wkt-side-item-name{font-weight:600;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal;word-break:break-word;font-size:13px;max-width:100%}
+.wkt-grp-badge{display:inline-block;font-size:10px;font-weight:900;padding:1px 5px;border-radius:5px;margin-right:4px;background:rgba(201,168,76,.22);color:var(--gold2);vertical-align:1px}
+@media (min-width:700px){.wkt-sidebar{width:220px}.wkt-side-item-name{font-size:14px}}
+#wkt-rest-group{display:grid;gap:8px;width:100%;max-width:520px;margin-bottom:10px}
+#wkt-rest-group .rg-item{background:#111;border:1px solid #222;border-radius:12px;overflow:hidden}
+#wkt-rest-group .rg-item.first{border-color:var(--gold)}
+#wkt-rest-group .rg-vid{aspect-ratio:16/9;background:#0d0d0d;display:flex;align-items:center;justify-content:center;font-size:30px}
+#wkt-rest-group .rg-vid video{width:100%;height:100%;object-fit:contain}
+#wkt-rest-group .rg-name{font-size:12px;font-weight:800;color:#fff;padding:6px 7px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#wkt-rest-group .rg-item.first .rg-name{color:var(--gold2)}
 .wkt-side-item.done .wkt-side-item-name{color:#4caf74}
 .wkt-side-item.active .wkt-side-item-name{color:var(--gold2);font-weight:800}
 .wkt-side-item.upcoming .wkt-side-item-name{color:#fff}
@@ -726,6 +735,7 @@ input:focus,select:focus{border-color:var(--gold)}
     <div class="wkt-rest-top">
       <div class="wkt-rest-next-label" id="wl-restlbl">ODMOR</div>
       <div id="wkt-rest-video-wrap"></div>
+      <div id="wkt-rest-group" style="display:none"></div>
       <div class="wkt-rest-next-name" id="wkt-rest-next">Sljedeća vježba</div>
       <div class="wkt-rest-next-sub" id="wkt-rest-next-sub"></div>
     </div>
@@ -3012,6 +3022,7 @@ function startWorkoutFromDay(progId, weekIdx, dayIdx, showIntro){
         video: e.video || null,
         time: e.time || null,
         bw: e.bw===true,
+        kg: e.bw!==true && (e.kg===true || /kettlebell|dumbbell|barbell/i.test((e.n&&e.n.en)||'')),
         alt: e.alt===true,
         rest: e.rest===true || (typeof e.rest==='number' && e.rest>0), restSec: (typeof e.rest==='number' ? e.rest : null),
         challengeReps: e.challengeReps===true
@@ -3331,6 +3342,8 @@ function _groupKey(name){
   return null;
 }
 // Returns {key,start,end} for the group containing plan[idx], or null. start/end are inclusive indices.
+// Ime vježbe bez prefiksa grupe ("🔗 Superserija A · " / "⚙️ " / "🔱 ")
+function _stripGrp(n){ return String(n||'').replace(/^🔗[^·]*·\s*/,'').replace(/^(⚙️|🔱)\s*/,''); }
 function _groupBounds(plan, idx){
   if(!plan || !plan[idx]) return null;
   const key = _groupKey(plan[idx].n);
@@ -3355,8 +3368,9 @@ function _renderSetTable(s){
   const rows=Math.max(totalSets, logged.length);
   const prevResults=getPrevResult(s.exerciseId);
   // Hide KG for warmup/cooldown phases AND for bodyweight-flagged exercises (bw:true)
-  const isWarmupPhase = s.section==='warmup'||s.section==='cooldown'||s.bw===true;
-  const hidePrev = s.section==='warmup'||s.section==='cooldown';
+  const _wc = (s.section==='warmup'||s.section==='cooldown') && s.kg!==true;
+  const isWarmupPhase = _wc||s.bw===true;
+  const hidePrev = _wc;
   let html='';
   // Update table headers
   document.getElementById('wl-th-kg').style.display = isWarmupPhase?'none':'';
@@ -3397,7 +3411,7 @@ function _renderSetTable(s){
     const kgCell = isWarmupPhase
       ? ''
       : `<td><input class="wkt-inp" id="kg-${i}" type="number" inputmode="decimal"
-          placeholder="${done ? logged[i].kg : (i>0 && logged[i-1] ? logged[i-1].kg : (_coachKgMap[wktStep]!=null ? _coachKgMap[wktStep] : (prevResults&&prevResults[i] ? prevResults[i].kg : '0')))}"
+          placeholder="${done ? logged[i].kg : (i>0 && logged[i-1] ? logged[i-1].kg : lastLoggedKg!=null ? lastLoggedKg : (_coachKgMap[wktStep]!=null ? _coachKgMap[wktStep] : (prevResults&&prevResults[i] ? prevResults[i].kg : '0')))}"
           value="${done?logged[i].kg:''}" ${done?'disabled':''}></td>`;
     const prevCell = hidePrev ? '' : `<td class="wkt-prev">${prevTxt}</td>`;
     html+=`<tr class="${cls}" id="set-row-${i}">
@@ -3433,9 +3447,12 @@ function _renderSidebar(){
     const el=document.createElement('div');
     el.className=`wkt-side-item ${cls}`;
     el.onclick=()=>jumpToEx(i);
+    const _gb=_groupBounds(wktPlan,i);
+    const _gk=_gb?_groupKey(s.n):null;
+    const _badge=_gb?`<span class="wkt-grp-badge">${_gk&&_gk.startsWith('SS-')?_gk.slice(3):'⚙'}${i-_gb.start+1}</span>`:'';
     el.innerHTML=`<div class="wkt-side-icon">${checkmark}</div>
       <div class="wkt-side-item-text">
-        <div class="wkt-side-item-name">${s.n}</div>
+        <div class="wkt-side-item-name">${_badge}${_gb?_stripGrp(s.n):s.n}</div>
         <div class="wkt-side-item-d">${s.d}</div>
       </div>`;
     sidebar.appendChild(el);
@@ -3605,6 +3622,30 @@ function _startRestOverlay(advance, s, gotoIdx){
       videoWrap.innerHTML = `<video src="${_vidS.video}" autoplay muted loop playsinline preload="auto" onerror="this.parentNode.innerHTML='<div class=\\'rest-no-vid\\'>${_vidS.emoji||'💪'}</div>'"></video>`;
     } else {
       videoWrap.innerHTML = `<div class="rest-no-vid">${_vidS.emoji||'💪'}</div>`;
+    }
+  }
+  // Superserija / tri-serija: na odmoru prikaži SVE vježbe grupe (redom kojim dolaze)
+  const _rgEl=document.getElementById('wkt-rest-group');
+  if(_rgEl){
+    const _rgIdx = (_grpGoto!==null) ? _grpGoto : (advance ? nextStep : null);
+    const _rgB = (_rgIdx!==null && wktPlan[_rgIdx]) ? _groupBounds(wktPlan,_rgIdx) : null;
+    if(_rgB){
+      const _gk=_groupKey(wktPlan[_rgB.start].n);
+      const _lt=_gk&&_gk.startsWith('SS-')?_gk.slice(3):'';
+      const _items=[];
+      for(let k=_rgB.start;k<=_rgB.end;k++){
+        const g=wktPlan[k];
+        const vid=g.video?`<video src="${g.video}" autoplay muted loop playsinline preload="auto" onerror="this.parentNode.textContent='${g.emoji||'💪'}'"></video>`:(g.emoji||'💪');
+        _items.push(`<div class="rg-item${k===_rgIdx?' first':''}"><div class="rg-vid">${vid}</div><div class="rg-name">${_lt}${k-_rgB.start+1} · ${_stripGrp(g.n)}</div></div>`);
+      }
+      _rgEl.style.gridTemplateColumns=`repeat(${_items.length},1fr)`;
+      _rgEl.innerHTML=_items.join('');
+      _rgEl.style.display='grid';
+      if(videoWrap) videoWrap.style.display='none';
+      document.getElementById('wkt-rest-next').textContent=_stripGrp(wktPlan[_rgIdx].n);
+    } else {
+      _rgEl.style.display='none'; _rgEl.innerHTML='';
+      if(videoWrap) videoWrap.style.display='';
     }
   }
 
@@ -3927,6 +3968,7 @@ function _startRestOverlayTimeMode(){
   // Pauza je IZMEĐU serija iste vježbe → video sljedeće serije = trenutna vježba
   const cur = wktPlan[wktStep];
   const videoWrap = document.getElementById('wkt-rest-video-wrap');
+  { const _rg=document.getElementById('wkt-rest-group'); if(_rg){_rg.style.display='none';_rg.innerHTML='';} if(videoWrap) videoWrap.style.display=''; }
   if(videoWrap && cur){
     if(cur.video){
       videoWrap.innerHTML = `<video src="${cur.video}" autoplay muted loop playsinline preload="auto" onerror="this.parentNode.innerHTML='<div class=\\'rest-no-vid\\'>${cur.emoji||'💪'}</div>'"></video>`;
